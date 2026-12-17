@@ -71,7 +71,7 @@
 </div>
 <div id="ended"><div class="box">
   <div style="font-size:22px;font-weight:800">Sharing ended</div>
-  <p style="color:#94a3b8;margin-top:8px">Naim Bhai stopped sharing. This link is now off.</p>
+  <p style="color:#94a3b8;margin-top:8px">Naim Bhai stopped sharing. This code is now off.</p>
 </div></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
@@ -110,11 +110,11 @@
     },function(){alert("Location permission denied. Tap the map to set your home instead.");},
     {enableHighAccuracy:true,timeout:10000});});
   document.getElementById("btnShare").addEventListener("click",function(){
-    var url=location.href;
-    if(navigator.share){navigator.share({title:"Live Location — Naim Bhai",url:url}).catch(function(){});}
+    var msg="My live location code: "+channel+"\nOpen the Live Location app, tap View Location, and enter this code.";
+    if(navigator.share){navigator.share({title:"Live Location — Naim Bhai",text:msg}).catch(function(){});}
     else if(navigator.clipboard){navigator.clipboard.writeText(url).then(function(){
       document.getElementById("hint").textContent="Link copied";});}
-    else{prompt("Copy this link:",url);}});
+    else{prompt("Copy this code:",channel);}});
   document.getElementById("btnDirections").addEventListener("click",function(){
     if(!last)return;
     var url="https://www.google.com/maps/dir/?api=1&destination="+last.lat+","+last.lng;
@@ -173,8 +173,8 @@
   setInterval(function(){if(!last||!last.ts)return;
     var s=Math.max(0,Math.round((Date.now()-last.ts)/1000));
     document.getElementById("stUpdated").textContent=s<60?(s+"s ago"):(Math.round(s/60)+"m ago");},1000);
-  if(!channel){document.getElementById("away").textContent="Invalid link";
-    document.getElementById("eta").textContent="This link has no location code.";return;}
+  if(!channel){document.getElementById("away").textContent="Invalid code";
+    document.getElementById("eta").textContent="No location code.";return;}
   fetch(HOST+"/history/"+SUB_KEY+"/"+encodeURIComponent(channel)+"/0/1")
     .then(function(r){return r.json()}).then(function(arr){
       var msgs=Array.isArray(arr)?arr:[];
