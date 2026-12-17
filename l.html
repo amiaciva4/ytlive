@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Live Location — Naim Bhai</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  html,body{height:100%;background:#0b1220;color:#fff;overflow:hidden}
+  #mapWrap{position:absolute;inset:0;overflow:hidden;background:#0b1220}
+  #map{position:absolute;inset:-12% -6%;transition:transform .6s ease}
+  #map.earth3d{transform:perspective(900px) rotateX(42deg) scale(1.25);transform-origin:50% 65%}
+  .leaflet-container{background:#0b1220}
+  #topbar{position:absolute;top:12px;left:12px;right:12px;z-index:1000;display:flex;align-items:center;gap:10px;background:rgba(11,18,32,.82);border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:10px 14px}
+  #avatar{width:40px;height:40px;border-radius:50%;background:#22c55e;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;flex:none}
+  #topbar .name{font-weight:800;font-size:17px}
+  #topbar .sub{color:#94a3b8;font-size:12px}
+  #liveBadge{margin-left:auto;background:#dc2626;color:#fff;font-weight:800;font-size:12px;padding:5px 10px;border-radius:999px;flex:none}
+  #liveBadge.off{background:#475569}
+  #mapTypes{position:absolute;top:84px;right:12px;z-index:1000;display:flex;flex-direction:column;gap:6px}
+  #mapTypes button{background:rgba(11,18,32,.85);color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:12px;padding:8px 12px;font-weight:700;font-size:13px;cursor:pointer;text-align:left}
+  #mapTypes button.active{background:#22c55e;border-color:#22c55e}
+  #card{position:absolute;left:12px;right:12px;bottom:12px;z-index:1000;background:rgba(11,18,32,.88);border:1px solid rgba(255,255,255,.12);border-radius:20px;padding:14px}
+  #away{font-size:22px;font-weight:800}
+  #eta{color:#22c55e;font-weight:700;font-size:14px;margin-top:2px}
+  #stats{display:flex;gap:10px;margin-top:12px}
+  .stat{flex:1;background:rgba(255,255,255,.06);border-radius:14px;padding:9px;text-align:center}
+  .stat .v{font-size:18px;font-weight:800}
+  .stat .l{font-size:11px;color:#94a3b8;margin-top:2px}
+  #actions{display:flex;gap:10px;margin-top:12px}
+  #actions button{flex:1;border:0;border-radius:14px;padding:14px 8px;font-weight:800;font-size:15px;cursor:pointer;color:#fff}
+  #btnDest{background:#2563eb}
+  #btnDirections{background:#22c55e}
+  #hint{color:#94a3b8;font-size:12px;margin-top:9px;text-align:center}
+  #ended{position:absolute;inset:0;z-index:2000;display:none;align-items:center;justify-content:center;background:rgba(11,18,32,.72);text-align:center;padding:24px}
+  #ended .box{background:#141e33;border-radius:20px;padding:28px;max-width:340px}
+  .pin{width:44px;height:44px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#22c55e;border:3px solid #fff;box-shadow:0 4px 14px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center}
+  .pin span{transform:rotate(45deg);font-size:19px;line-height:1}
+  .homePin{width:38px;height:38px;border-radius:50%;background:#2563eb;border:3px solid #fff;box-shadow:0 4px 14px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;font-size:18px}
+</style>
+</head>
+<body>
+<div id="mapWrap"><div id="map"></div></div>
+<div id="topbar">
+  <div id="avatar">N</div>
+  <div><div class="name">Naim Bhai</div><div class="sub" id="subLine">Live location • Bangladesh</div></div>
+  <div id="liveBadge">● LIVE</div>
+</div>
+<div id="mapTypes">
+  <button data-type="normal">Normal</button>
+  <button data-type="satellite">Satellite</button>
+  <button data-type="hybrid" class="active">Hybrid</button>
+  <button data-type="earth3d">Earth 3D</button>
+</div>
+<div id="card">
+  <div id="away">Waiting for live location…</div>
+  <div id="eta"></div>
+  <div id="stats">
+    <div class="stat"><div class="v" id="stSpeed">—</div><div class="l">Speed</div></div>
+    <div class="stat"><div class="v" id="stBattery">—</div><div class="l">Battery</div></div>
+    <div class="stat"><div class="v" id="stUpdated">—</div><div class="l">Updated</div></div>
+    <div class="stat"><div class="v" id="stMode">—</div><div class="l">Mode</div></div>
+  </div>
+  <div id="actions">
+    <button id="btnDest">Set My Location</button>
+    <button id="btnDirections">Directions</button>
+    <button id="btnShare" style="background:#2563eb">Share</button>
+  </div>
+  <div id="hint">Tap "Set My Location" (or tap the map) to see distance &amp; arrival time.</div>
+</div>
+<div id="ended"><div class="box">
+  <div style="font-size:22px;font-weight:800">Sharing ended</div>
+  <p style="color:#94a3b8;margin-top:8px">Naim Bhai stopped sharing. This link is now off.</p>
+</div></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function(){
+  var PUB_KEY="demo", SUB_KEY="demo", HOST="https://ps.pndsn.com";
+  var channel=(location.hash||"").replace(/^#/,"").trim();
+  var BD_BOUNDS=L.latLngBounds([20.4,87.9],[26.8,92.8]);
+  var map=L.map("map",{maxBounds:BD_BOUNDS,maxBoundsViscosity:1.0,minZoom:7,maxZoom:19,zoomControl:false}).setView([25.78,88.90],12);
+  L.control.zoom({position:"bottomright"}).addTo(map);
+  function googleLayer(lyrs){return L.tileLayer("https://mt1.google.com/vt/lyrs="+lyrs+"&x={x}&y={y}&z={z}",{attribution:"Map data © Google",maxZoom:19});}
+  var layers={normal:googleLayer("m"),satellite:googleLayer("s"),hybrid:googleLayer("y")};
+  var current=layers.hybrid.addTo(map);
+  var typeBtns=document.querySelectorAll("#mapTypes button");
+  typeBtns.forEach(function(btn){btn.addEventListener("click",function(){
+    typeBtns.forEach(function(b){b.classList.remove("active")});btn.classList.add("active");
+    var t=btn.getAttribute("data-type");
+    document.getElementById("map").classList.toggle("earth3d",t==="earth3d");
+    var want=(t==="earth3d")?layers.hybrid:layers[t];
+    if(want!==current){map.removeLayer(current);current=want.addTo(map);}
+    setTimeout(function(){map.invalidateSize()},650);
+  });});
+  var modeIcons={walk:"🚶",bike:"🏍",car:"🚗"};
+  var modeNames={walk:"Walk",bike:"Bike",car:"Car"};
+  function pinIcon(mode){return L.divIcon({className:"",iconSize:[44,44],iconAnchor:[22,42],html:'<div class="pin"><span>'+(modeIcons[mode]||"📍")+"</span></div>"});}
+  var homeIcon=L.divIcon({className:"",iconSize:[38,38],iconAnchor:[19,19],html:'<div class="homePin">🏠</div>'});
+  var marker=null,homeMarker=null,trail=null,routeLine=null,trailPts=[],last=null,dest=null,follow=true,lastRouteAt=0;
+  map.on("dragstart",function(){follow=false});
+  map.on("click",function(e){if(BD_BOUNDS.contains(e.latlng))setDest(e.latlng,"Destination set by tap");});
+  function setDest(latlng,label){dest=latlng;
+    if(homeMarker)homeMarker.setLatLng(latlng);else homeMarker=L.marker(latlng,{icon:homeIcon}).addTo(map);
+    document.getElementById("hint").textContent=label;updateAway(true);}
+  document.getElementById("btnDest").addEventListener("click",function(){
+    if(!navigator.geolocation){alert("Location not supported. Tap the map instead.");return;}
+    navigator.geolocation.getCurrentPosition(function(pos){
+      setDest(L.latLng(pos.coords.latitude,pos.coords.longitude),"Your location set");
+    },function(){alert("Location permission denied. Tap the map to set your home instead.");},
+    {enableHighAccuracy:true,timeout:10000});});
+  document.getElementById("btnShare").addEventListener("click",function(){
+    var url=location.href;
+    if(navigator.share){navigator.share({title:"Live Location — Naim Bhai",url:url}).catch(function(){});}
+    else if(navigator.clipboard){navigator.clipboard.writeText(url).then(function(){
+      document.getElementById("hint").textContent="Link copied";});}
+    else{prompt("Copy this link:",url);}});
+  document.getElementById("btnDirections").addEventListener("click",function(){
+    if(!last)return;
+    var url="https://www.google.com/maps/dir/?api=1&destination="+last.lat+","+last.lng;
+    if(dest)url+="&origin="+dest.lat+","+dest.lng;
+    window.open(url,"_blank");});
+  function fmtDist(m){return m<1000?Math.round(m)+" m away":(m/1000).toFixed(1)+" km away";}
+  function fmtEta(sec){if(sec<60)return "Arriving in under 1 min";var min=Math.round(sec/60);
+    return min<60?("Arriving in "+min+" min"):("Arriving in "+Math.floor(min/60)+" h "+(min%60)+" min");}
+  function updateAway(forceRoute){
+    var awayEl=document.getElementById("away"),etaEl=document.getElementById("eta");
+    if(!last){awayEl.textContent="Waiting for live location…";etaEl.textContent="";return;}
+    if(!dest){awayEl.textContent="Live on the map";etaEl.textContent="Set your location to see how far he is from you.";return;}
+    var straight=map.distance([last.lat,last.lng],dest);
+    awayEl.textContent=fmtDist(straight);
+    var speedMs=(last.speed&&last.speed>3)?last.speed/3.6:({walk:1.4,bike:8,car:11}[last.mode]||8);
+    etaEl.textContent=fmtEta(straight/speedMs)+" (approx.)";
+    var now=Date.now();
+    if(forceRoute||now-lastRouteAt>20000){lastRouteAt=now;
+      var profile=last.mode==="walk"?"foot":"driving";
+      fetch("https://router.project-osrm.org/route/v1/"+profile+"/"+last.lng+","+last.lat+";"+dest.lng+","+dest.lat+"?overview=full&geometries=geojson")
+        .then(function(r){return r.json()}).then(function(j){
+          if(!j.routes||!j.routes[0])return;var rt=j.routes[0];
+          awayEl.textContent=fmtDist(rt.distance);etaEl.textContent=fmtEta(rt.duration)+" by road";
+          var pts=rt.geometry.coordinates.map(function(c){return[c[1],c[0]]});
+          if(routeLine)routeLine.setLatLngs(pts);
+          else routeLine=L.polyline(pts,{color:"#2563eb",weight:5,opacity:.9}).addTo(map);
+        }).catch(function(){});}}
+  function onMessage(m){
+    if(!m)return;
+    if(m.off){document.getElementById("ended").style.display="flex";
+      var b=document.getElementById("liveBadge");b.textContent="OFF";b.classList.add("off");
+      document.getElementById("away").textContent="Sharing ended";document.getElementById("eta").textContent="";return;}
+    if(m.waiting){
+      document.getElementById("ended").style.display="none";
+      var bw=document.getElementById("liveBadge");bw.textContent="● LIVE";bw.classList.remove("off");
+      document.getElementById("away").textContent="GPS searching…";
+      document.getElementById("eta").textContent=m.gps||"Waiting for GPS signal. Keep location ON.";
+      document.getElementById("stBattery").textContent=(m.battery>=0?m.battery+"%":"—");
+      document.getElementById("stMode").textContent=modeNames[m.mode]||"—";
+      if(m.ts)last={ts:m.ts};
+      return;}
+    if(typeof m.lat!=="number"||typeof m.lng!=="number")return;
+    document.getElementById("ended").style.display="none";
+    var b=document.getElementById("liveBadge");b.textContent="● LIVE";b.classList.remove("off");
+    last=m;var ll=[m.lat,m.lng];
+    if(marker){marker.setLatLng(ll);marker.setIcon(pinIcon(m.mode));}
+    else marker=L.marker(ll,{icon:pinIcon(m.mode)}).addTo(map);
+    trailPts.push(ll);if(trailPts.length>300)trailPts.shift();
+    if(trail)trail.setLatLngs(trailPts);
+    else trail=L.polyline(trailPts,{color:"#22c55e",weight:4,dashArray:"1 8",lineCap:"round"}).addTo(map);
+    if(follow)map.panTo(ll);
+    document.getElementById("stSpeed").textContent=(m.speed||0)+" km/h";
+    document.getElementById("stBattery").textContent=(m.battery>=0?m.battery+"%":"—");
+    document.getElementById("stMode").textContent=modeNames[m.mode]||"—";
+    updateAway(false);}
+  setInterval(function(){if(!last||!last.ts)return;
+    var s=Math.max(0,Math.round((Date.now()-last.ts)/1000));
+    document.getElementById("stUpdated").textContent=s<60?(s+"s ago"):(Math.round(s/60)+"m ago");},1000);
+  if(!channel){document.getElementById("away").textContent="Invalid link";
+    document.getElementById("eta").textContent="This link has no location code.";return;}
+  fetch(HOST+"/history/"+SUB_KEY+"/"+encodeURIComponent(channel)+"/0/1")
+    .then(function(r){return r.json()}).then(function(arr){
+      var msgs=Array.isArray(arr)?arr:[];
+      if(msgs.length&&Array.isArray(msgs[0]))msgs=msgs[0];
+      if(msgs.length)onMessage(msgs[msgs.length-1]);}).catch(function(){});
+  var timetoken="0";
+  (function subscribe(){
+    fetch(HOST+"/subscribe/"+SUB_KEY+"/"+encodeURIComponent(channel)+"/0/"+timetoken)
+      .then(function(r){return r.json()}).then(function(j){
+        if(j&&j[1])timetoken=j[1];if(j&&j[0])j[0].forEach(onMessage);subscribe();})
+      .catch(function(){setTimeout(subscribe,3000);});})();
+})();
+</script>
+</body>
+</html>

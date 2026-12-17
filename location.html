@@ -65,6 +65,7 @@
   <div id="actions">
     <button id="btnDest">Set My Location</button>
     <button id="btnDirections">Directions</button>
+    <button id="btnShare" style="background:#2563eb">Share</button>
   </div>
   <div id="hint">Tap "Set My Location" (or tap the map) to see distance &amp; arrival time.</div>
 </div>
@@ -108,6 +109,12 @@
       setDest(L.latLng(pos.coords.latitude,pos.coords.longitude),"Your location set");
     },function(){alert("Location permission denied. Tap the map to set your home instead.");},
     {enableHighAccuracy:true,timeout:10000});});
+  document.getElementById("btnShare").addEventListener("click",function(){
+    var url=location.href;
+    if(navigator.share){navigator.share({title:"Live Location — Naim Bhai",url:url}).catch(function(){});}
+    else if(navigator.clipboard){navigator.clipboard.writeText(url).then(function(){
+      document.getElementById("hint").textContent="Link copied";});}
+    else{prompt("Copy this link:",url);}});
   document.getElementById("btnDirections").addEventListener("click",function(){
     if(!last)return;
     var url="https://www.google.com/maps/dir/?api=1&destination="+last.lat+","+last.lng;
@@ -140,6 +147,15 @@
     if(m.off){document.getElementById("ended").style.display="flex";
       var b=document.getElementById("liveBadge");b.textContent="OFF";b.classList.add("off");
       document.getElementById("away").textContent="Sharing ended";document.getElementById("eta").textContent="";return;}
+    if(m.waiting){
+      document.getElementById("ended").style.display="none";
+      var bw=document.getElementById("liveBadge");bw.textContent="● LIVE";bw.classList.remove("off");
+      document.getElementById("away").textContent="GPS searching…";
+      document.getElementById("eta").textContent=m.gps||"Waiting for GPS signal. Keep location ON.";
+      document.getElementById("stBattery").textContent=(m.battery>=0?m.battery+"%":"—");
+      document.getElementById("stMode").textContent=modeNames[m.mode]||"—";
+      if(m.ts)last={ts:m.ts};
+      return;}
     if(typeof m.lat!=="number"||typeof m.lng!=="number")return;
     document.getElementById("ended").style.display="none";
     var b=document.getElementById("liveBadge");b.textContent="● LIVE";b.classList.remove("off");
@@ -160,7 +176,10 @@
   if(!channel){document.getElementById("away").textContent="Invalid link";
     document.getElementById("eta").textContent="This link has no location code.";return;}
   fetch(HOST+"/history/"+SUB_KEY+"/"+encodeURIComponent(channel)+"/0/1")
-    .then(function(r){return r.json()}).then(function(arr){if(arr&&arr[0])onMessage(arr[0]);}).catch(function(){});
+    .then(function(r){return r.json()}).then(function(arr){
+      var msgs=Array.isArray(arr)?arr:[];
+      if(msgs.length&&Array.isArray(msgs[0]))msgs=msgs[0];
+      if(msgs.length)onMessage(msgs[msgs.length-1]);}).catch(function(){});
   var timetoken="0";
   (function subscribe(){
     fetch(HOST+"/subscribe/"+SUB_KEY+"/"+encodeURIComponent(channel)+"/0/"+timetoken)
